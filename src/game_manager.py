@@ -11,6 +11,7 @@ from src.systems.input_handler import InputHandler
 from src.systems.sound_engine import SoundEngine
 from src.systems.effects import Starfield, Explosion
 from src.ui.hud import HUD
+from src.ui.menu import MenuSystem  # <-- Import hệ thống menu mới
 
 class GameManager:
     def __init__(self, screen):
@@ -22,8 +23,9 @@ class GameManager:
         self.input_handler = InputHandler()
         self.collision_manager = CollisionManager()
         self.sound_engine = SoundEngine()
-        self.starfield = Starfield() # Dùng lại Starfield cũ
+        self.starfield = Starfield()
         self.hud = HUD()
+        self.menu_system = MenuSystem()  # <-- Khởi tạo đối tượng MenuSystem
 
         self.reset_game()
 
@@ -65,14 +67,19 @@ class GameManager:
                 if event.key == pygame.K_ESCAPE and self.state_manager.current_state in [STATE_PLAYING, STATE_PAUSED]:
                     self.state_manager.toggle_pause()
 
-                if self.state_manager.current_state == STATE_MENU:
-                    if event.key == pygame.K_SPACE:
-                        self.state_manager.change_state(STATE_PLAYING)
+            # Điều phối sự kiện dựa theo trạng thái hiện tại của game
+            current_state = self.state_manager.current_state
+            
+            if current_state == STATE_MENU:
+                self.menu_system.handle_main_events(event, self)
 
-                elif self.state_manager.current_state == STATE_GAMEOVER:
-                    if event.key == pygame.K_r:
-                        self.reset_game()
-                        self.state_manager.change_state(STATE_PLAYING)
+            elif current_state == STATE_PAUSED:
+                self.menu_system.handle_pause_events(event, self)
+
+            elif current_state == STATE_GAMEOVER:
+                if event.type == pygame.KEYDOWN and event.key == pygame.K_r:
+                    self.reset_game()
+                    self.state_manager.change_state(STATE_PLAYING)
 
     def update(self):
         if self.state_manager.current_state != STATE_PLAYING:
@@ -113,17 +120,13 @@ class GameManager:
 
     def draw(self):
         self.screen.fill(BLACK)
-        self.starfield.update_and_draw(self.screen) # Vẽ lại sao bay
+        self.starfield.update_and_draw(self.screen) # Vẽ hiệu ứng sao bay nền
 
         state = self.state_manager.current_state
 
         if state == STATE_MENU:
-            font_title = pygame.font.SysFont("Arial", 50, bold=True)
-            font_prompt = pygame.font.SysFont("Arial", 25)
-            title = font_title.render("COSMIC VANGUARD", True, WHITE)
-            prompt = font_prompt.render("Press SPACE to Start", True, GREEN)
-            self.screen.blit(title, (WIDTH // 2 - title.get_width() // 2, HEIGHT // 2 - 100))
-            self.screen.blit(prompt, (WIDTH // 2 - prompt.get_width() // 2, HEIGHT // 2 + 50))
+            # Gọi hàm vẽ Menu chính từ MenuSystem
+            self.menu_system.draw_main_menu(self.screen)
 
         elif state in [STATE_PLAYING, STATE_PAUSED]:
             self.all_sprites.draw(self.screen)
@@ -143,9 +146,8 @@ class GameManager:
                 self.screen.blit(text, (WIDTH // 2 - text.get_width() // 2, HEIGHT // 2 - 200))
 
             if state == STATE_PAUSED:
-                font_pause = pygame.font.SysFont("Arial", 40, bold=True)
-                pause_text = font_pause.render("PAUSED", True, WHITE)
-                self.screen.blit(pause_text, (WIDTH // 2 - pause_text.get_width() // 2, HEIGHT // 2))
+                # Gọi hàm vẽ Pause Menu từ MenuSystem
+                self.menu_system.draw_pause_menu(self.screen)
 
         elif state == STATE_GAMEOVER:
             font_over = pygame.font.SysFont("Arial", 50, bold=True)

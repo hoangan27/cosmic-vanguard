@@ -1,0 +1,147 @@
+import pygame
+from src.settings import WIDTH, HEIGHT, WHITE, GREEN, YELLOW, RED, STATE_PLAYING, STATE_MENU
+
+class MenuSystem:
+    def __init__(self):
+        self.font_title = pygame.font.SysFont("Arial", 45, bold=True)
+        self.font_item = pygame.font.SysFont("Arial", 22, bold=True)
+        self.font_desc = pygame.font.SysFont("Arial", 16)
+        
+        # Main Menu options
+        self.main_options = ["START GAME", "CONTROLS", "QUIT"]
+        self.selected_main = 0
+        self.main_rects = []  # Lưu vùng chứa (Rect) của từng mục menu chính để check va chạm chuột
+        
+        # Pause Menu options
+        self.pause_options = ["RESUME", "RESTART", "MAIN MENU"]
+        self.selected_pause = 0
+        self.pause_rects = []  # Lưu vùng chứa (Rect) của từng mục pause menu
+        
+        self.show_controls = False
+
+    def handle_main_events(self, event, game_manager):
+        if self.show_controls:
+            if event.type in [pygame.KEYDOWN, pygame.MOUSEBUTTONDOWN]:
+                self.show_controls = False
+            return
+
+        # Xử lý bàn phím
+        if event.type == pygame.KEYDOWN:
+            if event.key in [pygame.K_UP, pygame.K_w]:
+                self.selected_main = (self.selected_main - 1) % len(self.main_options)
+            elif event.key in [pygame.K_DOWN, pygame.K_s]:
+                self.selected_main = (self.selected_main + 1) % len(self.main_options)
+            elif event.key in [pygame.K_RETURN, pygame.K_SPACE]:
+                self._execute_main_option(self.selected_main, game_manager)
+
+        # Xử lý rê chuột (Hover) để tự động đổi mục đang chọn
+        elif event.type == pygame.MOUSEMOTION:
+            mouse_pos = event.pos
+            for i, rect in enumerate(self.main_rects):
+                if rect.collidepoint(mouse_pos):
+                    self.selected_main = i
+
+        # Xử lý click chuột trái để chọn mục menu
+        elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            mouse_pos = event.pos
+            for i, rect in enumerate(self.main_rects):
+                if rect.collidepoint(mouse_pos):
+                    self.selected_main = i
+                    self._execute_main_option(i, game_manager)
+
+    def _execute_main_option(self, index, game_manager):
+        if index == 0:  # Start Game
+            game_manager.state_manager.change_state(STATE_PLAYING)
+        elif index == 1:  # Controls
+            self.show_controls = True
+        elif index == 2:  # Quit
+            game_manager.running = False
+
+    def handle_pause_events(self, event, game_manager):
+        # Xử lý bàn phím
+        if event.type == pygame.KEYDOWN:
+            if event.key in [pygame.K_UP, pygame.K_w]:
+                self.selected_pause = (self.selected_pause - 1) % len(self.pause_options)
+            elif event.key in [pygame.K_DOWN, pygame.K_s]:
+                self.selected_pause = (self.selected_pause + 1) % len(self.pause_options)
+            elif event.key in [pygame.K_RETURN, pygame.K_SPACE]:
+                self._execute_pause_option(self.selected_pause, game_manager)
+
+        # Xử lý rê chuột (Hover)
+        elif event.type == pygame.MOUSEMOTION:
+            mouse_pos = event.pos
+            for i, rect in enumerate(self.pause_rects):
+                if rect.collidepoint(mouse_pos):
+                    self.selected_pause = i
+
+        # Xử lý click chuột trái
+        elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            mouse_pos = event.pos
+            for i, rect in enumerate(self.pause_rects):
+                if rect.collidepoint(mouse_pos):
+                    self.selected_pause = i
+                    self._execute_pause_option(i, game_manager)
+
+    def _execute_pause_option(self, index, game_manager):
+        if index == 0:  # Resume
+            game_manager.state_manager.toggle_pause()
+        elif index == 1:  # Restart
+            game_manager.reset_game()
+            game_manager.state_manager.change_state(STATE_PLAYING)
+        elif index == 2:  # Main Menu
+            game_manager.reset_game()
+            game_manager.state_manager.change_state(STATE_MENU)
+
+    def draw_main_menu(self, screen):
+        overlay = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
+        overlay.fill((0, 0, 0, 180))
+        screen.blit(overlay, (0, 0))
+
+        title = self.font_title.render("COSMIC VANGUARD", True, (0, 200, 255))
+        screen.blit(title, (WIDTH // 2 - title.get_width() // 2, HEIGHT // 3 - 60))
+
+        if self.show_controls:
+            desc_lines = [
+                "--- CONTROLS INSTRUCTIONS ---",
+                "W / A / S / D : Move spaceship",
+                "Mouse : Aim weapon direction",
+                "Left Click / SPACE : Shoot",
+                "ESC : Pause game",
+                "",
+                "Click or press any key to go back..."
+            ]
+            for i, line in enumerate(desc_lines):
+                color = GREEN if i == 0 else WHITE
+                txt = self.font_item.render(line, True, color)
+                screen.blit(txt, (WIDTH // 2 - txt.get_width() // 2, HEIGHT // 2 - 80 + i * 30))
+        else:
+            self.main_rects = []
+            for i, option in enumerate(self.main_options):
+                color = YELLOW if i == self.selected_main else WHITE
+                prefix = "> " if i == self.selected_main else "   "
+                txt = self.font_item.render(prefix + option, True, color)
+                x = WIDTH // 2 - txt.get_width() // 2
+                y = HEIGHT // 2 + i * 50
+                # Tạo vùng chữ nhật (Rect) tương ứng với vị trí hiển thị của từng mục menu để bắt sự kiện chuột
+                rect = pygame.Rect(x, y, txt.get_width(), txt.get_height())
+                self.main_rects.append(rect)
+                screen.blit(txt, (x, y))
+
+    def draw_pause_menu(self, screen):
+        overlay = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
+        overlay.fill((0, 0, 0, 200))
+        screen.blit(overlay, (0, 0))
+
+        title = self.font_title.render("PAUSED", True, WHITE)
+        screen.blit(title, (WIDTH // 2 - title.get_width() // 2, HEIGHT // 3))
+
+        self.pause_rects = []
+        for i, option in enumerate(self.pause_options):
+            color = YELLOW if i == self.selected_pause else WHITE
+            prefix = "> " if i == self.selected_pause else "   "
+            txt = self.font_item.render(prefix + option, True, color)
+            x = WIDTH // 2 - txt.get_width() // 2
+            y = HEIGHT // 2 + i * 50
+            rect = pygame.Rect(x, y, txt.get_width(), txt.get_height())
+            self.pause_rects.append(rect)
+            screen.blit(txt, (x, y))
