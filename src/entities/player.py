@@ -1,83 +1,80 @@
-# src/entities/player.py
 import pygame
 import math
-from src.settings import *
+from src.settings import WIDTH, HEIGHT
 from src.entities.bullet import Bullet
-
+from src.systems.utils import load_image_auto_crop
 
 class Player(pygame.sprite.Sprite):
-    def __init__(self, x, y):
+    def __init__(self, sound_engine=None):
         super().__init__()
+        self.sound_engine = sound_engine
 
-        self.original_image = pygame.Surface((40, 40), pygame.SRCALPHA)
-        pygame.draw.polygon(self.original_image, GREEN, [(20, 0), (0, 40), (40, 40)])
+        img = load_image_auto_crop("assets/images/player.png", (40, 40))
+        if img is None:
+            img = pygame.Surface((35, 35), pygame.SRCALPHA)
+            pygame.draw.polygon(img, (0, 150, 255), [(17, 0), (0, 35), (35, 35)])
 
+        self.original_image = img
         self.image = self.original_image.copy()
-        self.rect = self.image.get_rect(center=(x, y))
-        self.pos = pygame.math.Vector2(x, y)
+        self.rect = self.image.get_rect(center=(WIDTH // 2, HEIGHT - 100))
 
-        self.hp = PLAYER_HP
-        self.max_hp = PLAYER_HP
-        self.speed = PLAYER_SPEED
-        self.angle = -90
-
-        self.shoot_cooldown = SHOOT_COOLDOWN
-        self.last_shot = 0
+        self.level = 1
+        self.max_hp = 100
+        self.hp = self.max_hp
+        self.damage = 10
+        self.speed = 5
+        self.angle = 0
+        self.shoot_cooldown = 0
         self.rapid_fire_timer = 0
+        self.invincible_timer = 0
 
-        # ✅ Khiên
-        self.shield_timer = 0
+    def level_up(self):
+        self.level += 1
+        self.max_hp += 20
+        self.hp = self.max_hp
+        self.damage += 2
+        self.speed += 0.2
 
-        self.last_tick = pygame.time.get_ticks()
-        self.last_damage_time = 0
-        self.damage_cooldown = PLAYER_DAMAGE_COOLDOWN
+    def take_damage(self, dmg):
+        if self.invincible_timer > 0:
+            return
+        self.hp -= dmg
+        self.invincible_timer = 60
 
-    def update(self):
-        keys = pygame.key.get_pressed()
-        move = pygame.math.Vector2(0, 0)
-        if keys[pygame.K_w]: move.y -= 1
-        if keys[pygame.K_s]: move.y += 1
-        if keys[pygame.K_a]: move.x -= 1
-        if keys[pygame.K_d]: move.x += 1
+    def update(self, dx, dy, angle, is_shooting, bullets_group):
+        # Di chuyển
+        self.rect.x += dx * self.speed
+        self.rect.y += dy * self.speed
+        self.rect.clamp_ip(pygame.Rect(0, 0, WIDTH, HEIGHT))
 
-        if move.length() > 0:
-            move = move.normalize() * self.speed
-            self.pos += move
-            self.pos.x = max(20, min(WIDTH - 20, self.pos.x))
-            self.pos.y = max(20, min(HEIGHT - 20, self.pos.y))
+        # Xoay theo chuột
+        self.angle = angle
+        self.image = pygame.transform.rotate(
+            self.original_image, -math.degrees(self.angle) - 90)
+        self.rect = self.image.get_rect(center=self.rect.center)
 
-        mouse_x, mouse_y = pygame.mouse.get_pos()
-        self.angle = math.degrees(
-            math.atan2(mouse_y - self.pos.y, mouse_x - self.pos.x)
-        )
+        # Nhấp nháy khi bất tử
+        if self.invincible_timer > 0:
+            self.invincible_timer -= 1
+            if (self.invincible_timer // 5) % 2 == 0:
+                self.image.set_alpha(80)
+            else:
+                self.image.set_alpha(255)
+        else:
+            self.image.set_alpha(255)
 
-        self.image = pygame.transform.rotate(self.original_image, -self.angle - 90)
-        self.rect = self.image.get_rect(center=self.pos)
+        # Hồi chiêu
+        if self.shoot_cooldown > 0: self.shoot_cooldown -= 1
+        if self.rapid_fire_timer > 0: self.rapid_fire_timer -= 1
 
-        now = pygame.time.get_ticks()
-        dt = now - self.last_tick
-        self.last_tick = now
-        if self.rapid_fire_timer > 0:
-            self.rapid_fire_timer = max(0, self.rapid_fire_timer - dt)
-        if self.shield_timer > 0:
-            self.shield_timer = max(0, self.shield_timer - dt)
+        # Bắn
+        if is_shooting and self.shoot_cooldown <= 0:
+            self.shoot(bullets_group)
 
     def shoot(self, bullets_group):
-        now = pygame.time.get_ticks()
-        cooldown = RAPID_FIRE_COOLDOWN if self.rapid_fire_timer > 0 else self.shoot_cooldown
-        if now - self.last_shot >= cooldown:
-            rad = math.radians(self.angle)
-            direction = pygame.math.Vector2(math.cos(rad), math.sin(rad))
-            bullet = Bullet(self.rect.centerx, self.rect.centery, direction)
-            bullets_group.add(bullet)
-            self.last_shot = now
-
-    def take_damage(self, amount):
-        # ✅ Nếu đang có khiên → không nhận sát thương
-        if self.shield_timer > 0:
-            return
-
-        now = pygame.time.get_ticks()
-        if now - self.last_damage_time >= self.damage_cooldown:
-            self.hp -= amount
-            self.last_damage_time = now
+        bx = self.rect.centerx + math.cos(self.angle) * 25
+        by = self.rect.centery + math.sin(self.angle) * 25
+        bullets_group.add(Bullet(bx, by, self.angle, self.damage, is_enemy=False))
+        self.shoot_cooldown = 5 if self.rapid_fire_timer > 0 else 12
+        if self.sound_engine:
+            self.sound_engine.play_shoot()

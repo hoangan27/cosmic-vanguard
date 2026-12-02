@@ -1,63 +1,43 @@
-# src/ui/hud.py
 import pygame
-import math
-from src.settings import *
-
+from src.settings import WHITE, RED, GREEN, YELLOW, WIDTH
+from src.entities.boss import Boss
 
 class HUD:
     def __init__(self):
-        pygame.font.init()
-        self.font = pygame.font.SysFont("Arial", 20)
-        self.small = pygame.font.SysFont("Arial", 16)
+        self.font = pygame.font.SysFont("Arial", 18, bold=True)
+        self.boss_font = pygame.font.SysFont("Arial", 14, bold=True)
 
-    def draw(self, screen, player, score):
-        # Thanh máu
-        bar_w, bar_h = 200, 20
-        bar_x, bar_y = 10, 10
+    def draw(self, screen, player, score, phase, enemies=None):
+        score_text = self.font.render(f"SCORE: {score}  |  PHASE: {phase}", True, WHITE)
+        screen.blit(score_text, (15, 15))
+
+        bar_w, bar_h = 150, 20
+        bar_x, bar_y = 15, 45
         pygame.draw.rect(screen, RED, (bar_x, bar_y, bar_w, bar_h))
-        ratio = max(0, player.hp / player.max_hp)
-        pygame.draw.rect(screen, GREEN, (bar_x, bar_y, int(bar_w * ratio), bar_h))
+        hp_ratio = max(0, player.hp / player.max_hp)
+        pygame.draw.rect(screen, GREEN, (bar_x, bar_y, int(bar_w * hp_ratio), bar_h))
         pygame.draw.rect(screen, WHITE, (bar_x, bar_y, bar_w, bar_h), 2)
 
-        hp_text = self.small.render(f"{player.hp}/{player.max_hp}", True, WHITE)
+        hp_text = self.font.render(f"LV.{player.level} HP: {int(player.hp)}", True, WHITE)
         screen.blit(hp_text, (bar_x + bar_w + 10, bar_y))
 
-        # Điểm
-        score_text = self.font.render(f"Score: {score}", True, WHITE)
-        screen.blit(score_text, (10, 40))
-
-        # Buff hiển thị
-        y_offset = 70
         if player.rapid_fire_timer > 0:
-            sec = player.rapid_fire_timer // 1000 + 1
-            buff_text = self.font.render(f"RAPID FIRE {sec}s", True, BLUE)
-            screen.blit(buff_text, (10, y_offset))
-            y_offset += 25
+            buff_text = self.font.render("RAPID FIRE ACTIVE", True, YELLOW)
+            screen.blit(buff_text, (WIDTH - 160, 15))
+            buff_ratio = player.rapid_fire_timer / 300
+            pygame.draw.rect(screen, YELLOW, (WIDTH - 160, 35, int(140 * buff_ratio), 8))
 
-        # ✅ SHIELD
-        if player.shield_timer > 0:
-            sec = player.shield_timer // 1000 + 1
-            shield_text = self.font.render(f"SHIELD {sec}s", True, (255, 255, 0))
-            screen.blit(shield_text, (10, y_offset))
-
-        # ✅ Vẽ vòng tròn khiên quanh player
-        self._draw_shield_ring(screen, player)
-
-    def _draw_shield_ring(self, screen, player):
-        """Vẽ vòng tròn phát sáng quanh player khi shield đang hoạt động."""
-        if player.shield_timer <= 0:
-            return
-
-        # Bán kính lớn hơn kích thước player một chút
-        radius = 30
-        # Hiệu ứng nhấp nháy: độ dày thay đổi theo thời gian
-        pulse = abs(math.sin(pygame.time.get_ticks() / 150))
-        thickness = int(2 + pulse * 2)
-
-        # Màu vàng, hơi trong suốt
-        color = (255, 255, 0)
-        pygame.draw.circle(screen, color, player.rect.center, radius, thickness)
-
-        # Vòng ngoài mờ hơn (mô phỏng hào quang)
-        faint = (255, 255, 150)
-        pygame.draw.circle(screen, faint, player.rect.center, radius + 3, 1)
+        if enemies is not None:
+            for enemy in enemies:
+                if isinstance(enemy, Boss):
+                    b_w, b_h = 200, 12
+                    b_x = enemy.rect.centerx - (b_w // 2)
+                    b_y = enemy.rect.top - 25
+                    pygame.draw.rect(screen, RED, (b_x, b_y, b_w, b_h))
+                    ratio = max(0, enemy.hp / enemy.max_hp)
+                    pygame.draw.rect(screen, YELLOW, (b_x, b_y, int(b_w * ratio), b_h))
+                    pygame.draw.rect(screen, WHITE, (b_x, b_y, b_w, b_h), 1)
+                    b_text = self.boss_font.render(f"BOSS (PHASE {phase})", True, WHITE)
+                    screen.blit(b_text, (enemy.rect.centerx - b_text.get_width() // 2,
+                                         b_y - 16))
+                    break

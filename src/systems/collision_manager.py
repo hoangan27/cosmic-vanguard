@@ -1,38 +1,58 @@
-# src/systems/collision_manager.py
 import pygame
 import random
 from src.entities.powerup import PowerUp
-
+from src.entities.boss import Boss
+from src.systems.effects import Explosion
 
 class CollisionManager:
-    def check_collisions(self, game):
-        # 1. Player bullets vs enemies
-        hits = pygame.sprite.groupcollide(game.enemies, game.player_bullets, False, True)
-        for enemy, bullets in hits.items():
-            enemy.hp -= 10 * len(bullets)
-            if enemy.hp <= 0:
-                game.score += enemy.score_value
-                if random.random() < 0.25:
-                    # ✅ 3 loại powerup: HEAL, RAPID_FIRE, SHIELD
-                    ptype = random.choice(["HEAL", "RAPID_FIRE", "SHIELD"])
-                    p = PowerUp(enemy.rect.centerx, enemy.rect.centery, ptype)
-                    game.powerups.add(p)
-                    game.all_sprites.add(p)
-                enemy.kill()
+    def check_all_collisions(self, game_manager):
+        # 1. Đạn Player → Quái/Boss
+        hits = pygame.sprite.groupcollide(game_manager.player_bullets,
+                                          game_manager.enemies, True, False)
+        for bullet, enemy_list in hits.items():
+            for enemy in enemy_list:
+                enemy.hp -= bullet.damage
+                if isinstance(enemy, Boss):
+                    enemy.hit_flash_timer = 3
 
-        # 2. Enemy bullets vs player
-        hits = pygame.sprite.spritecollide(game.player, game.enemy_bullets, True)
-        if hits:
-            game.player.take_damage(10 * len(hits))
+                if enemy.hp <= 0:
+                    # Lưu tọa độ TRƯỚC khi kill
+                    center = enemy.rect.center
+                    enemy.kill()
+                    game_manager.sound_engine.play_explosion()
+                    game_manager.explosions.add(Explosion(center))
 
-        # 3. Enemies vs player
-        hits = pygame.sprite.spritecollide(game.player, game.enemies, False)
-        for enemy in hits:
-            game.player.take_damage(5)
-            if enemy.enemy_type == "basic":
-                enemy.kill()
+                    if isinstance(enemy, Boss):
+                        game_manager.score += 500 * game_manager.phase
+                        game_manager.next_phase()
+                    else:
+                        game_manager.score += 100
+                        if random.random() < 0.3:
+                            game_manager.powerups.add(PowerUp(center[0], center[1]))
 
-        # 4. PowerUp nhặt được
-        powerup_hits = pygame.sprite.spritecollide(game.player, game.powerups, True)
-        for p in powerup_hits:
-            p.apply_effect(game.player)
+        # 2. Đạn Quái → Player
+        hits = pygame.sprite.spritecollide(game_manager.player,
+                                           game_manager.enemy_bullets, True)
+        for bullet in hits:
+            game_manager.player.take_damage(bullet.damage)
+
+        # 3. Quái cận chiến đâm vào Player (kiểm tra an toàn thủ công)
+        for enemy in list(game_manager.enemies):
+            if not isinstance(enemy, Boss):
+                if hasattr(enemy, 'rect') and enemy.rect is not None:
+                    if game_manager.player.rect.colliderect(enemy.rect):
+                        enemy_center = enemy.rect.center
+                        enemy.kill()
+                        game_manager.sound_engine.play_explosion()
+                        game_manager.explosions.add(Explosion(enemy_center))
+                        game_manager.player.take_damage(20 + (game_manager.phase - 1) * 5)
+
+        # 4. Player nhặt PowerUp
+        hits = pygame.sprite.spritecollide(game_manager.player,
+                                           game_manager.powerups, True)
+        for p in hits:
+            if p.type == "HEAL":
+                game_manager.player.hp = min(game_manager.player.max_hp,
+                                             game_manager.player.hp + 30)
+            elif p.type == "RAPID_FIRE":
+                game_manager.player.rapid_fire_timer = 300

@@ -1,91 +1,64 @@
-# src/entities/enemy.py
 import pygame
 import math
-from src.settings import *
+import random
+from src.settings import WIDTH
 from src.entities.bullet import Bullet
-
+from src.systems.utils import load_image_auto_crop
 
 class Enemy(pygame.sprite.Sprite):
-    def __init__(self, x, y, player, enemy_bullets, enemy_type="basic"):
+    def __init__(self, player, enemy_type="MELEE", phase=1):
         super().__init__()
         self.player = player
-        self.enemy_bullets = enemy_bullets
         self.enemy_type = enemy_type
+        self.phase = phase
 
-        if enemy_type == "basic":
-            self.image = pygame.Surface((30, 30))
-            self.image.fill(RED)
-            self.hp = 20
-            self.speed = 2
-            self.score_value = 100
+        if self.enemy_type == "MELEE":
+            # Kích thước gốc 30x30
+            img = load_image_auto_crop("assets/images/enemy_melee.png", (30, 30))
+            if img is None:
+                img = pygame.Surface((30, 30))
+                img.fill((255, 50, 50))
+            self.image = img
+            self.hp = 30 + (phase - 1) * 15
+            self.speed = 2.5 + (phase - 1) * 0.3
+        else:
+            # Kích thước gốc 25x25
+            img = load_image_auto_crop("assets/images/enemy_ranged.png", (25, 25))
+            if img is None:
+                img = pygame.Surface((25, 25))
+                img.fill((255, 150, 50))
+            self.image = img
+            self.hp = 15 + (phase - 1) * 10
+            self.speed = 1.5 + (phase - 1) * 0.2
 
-        elif enemy_type == "shooter":
-            self.image = pygame.Surface((30, 30))
-            self.image.fill((255, 165, 0))
-            self.hp = 40
-            self.speed = 1.2
-            self.score_value = 200
-            self.shoot_interval = 1500
-            self.last_shot = 0
-            self.preferred_distance = 250
+        # ===== BẮT BUỘC PHẢI CÓ CÁC DÒNG NÀY =====
+        self.rect = self.image.get_rect()
+        self.rect.x = random.randint(0, WIDTH - self.rect.width)
+        self.rect.y = random.randint(-200, -50)
+        self.shoot_cooldown = random.randint(60, 120)
+        # ==========================================
 
-        elif enemy_type == "boss":
-            self.image = pygame.Surface((80, 80))
-            self.image.fill((160, 0, 200))
-            self.hp = 400
-            self.speed = 0.6
-            self.score_value = 1000
-            self.shoot_interval = 900
-            self.last_shot = 0
+    def update(self, enemy_bullets_group, enemies_group=None):
+        dx = self.player.rect.centerx - self.rect.centerx
+        dy = self.player.rect.centery - self.rect.centery
+        distance = math.hypot(dx, dy)
+        angle = math.atan2(dy, dx)
 
-        # ✅ Lưu max_hp để tính tỉ lệ thanh máu
-        self.max_hp = self.hp
+        if self.enemy_type == "MELEE":
+            self.rect.x += math.cos(angle) * self.speed
+            self.rect.y += math.sin(angle) * self.speed
+        else:  # RANGED
+            if distance > 350:
+                self.rect.x += math.cos(angle) * self.speed
+                self.rect.y += math.sin(angle) * self.speed
+            elif distance < 250:
+                self.rect.x -= math.cos(angle) * self.speed
+                self.rect.y -= math.sin(angle) * self.speed
 
-        self.rect = self.image.get_rect(center=(x, y))
-        self.pos = pygame.math.Vector2(x, y)
-
-    def update(self):
-        if not self.player or not self.player.alive():
-            return
-
-        to_player = self.player.pos - self.pos
-        distance = to_player.length()
-        if distance == 0:
-            return
-        direction = to_player / distance
-
-        if self.enemy_type == "basic":
-            self.pos += direction * self.speed
-
-        elif self.enemy_type == "shooter":
-            if distance > self.preferred_distance + 50:
-                self.pos += direction * self.speed
-            elif distance < self.preferred_distance - 50:
-                self.pos -= direction * self.speed
-            self._try_shoot()
-
-        elif self.enemy_type == "boss":
-            self.pos += direction * self.speed
-            self._try_shoot_spread()
-
-        self.rect.center = self.pos
-
-    def _try_shoot(self):
-        now = pygame.time.get_ticks()
-        if now - self.last_shot >= self.shoot_interval:
-            self.last_shot = now
-            direction = (self.player.pos - self.pos).normalize()
-            bullet = Bullet(self.rect.centerx, self.rect.centery,
-                            direction, is_enemy=True)
-            self.enemy_bullets.add(bullet)
-
-    def _try_shoot_spread(self):
-        now = pygame.time.get_ticks()
-        if now - self.last_shot >= self.shoot_interval:
-            self.last_shot = now
-            for i in range(8):
-                angle = math.radians(i * 45)
-                direction = pygame.math.Vector2(math.cos(angle), math.sin(angle))
-                bullet = Bullet(self.rect.centerx, self.rect.centery,
-                                direction, is_enemy=True)
-                self.enemy_bullets.add(bullet)
+            if self.shoot_cooldown > 0:
+                self.shoot_cooldown -= 1
+            else:
+                dmg = 15 + (self.phase - 1) * 5
+                enemy_bullets_group.add(Bullet(self.rect.centerx, self.rect.centery,
+                                               angle, dmg, is_enemy=True))
+                self.shoot_cooldown = max(30, random.randint(90, 150) - (self.phase - 1) * 10)
