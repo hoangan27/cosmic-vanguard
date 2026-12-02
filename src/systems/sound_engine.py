@@ -1,4 +1,5 @@
 import pygame
+from src.systems.utils import resource_path
 
 class SoundEngine:
     def __init__(self):
@@ -13,20 +14,20 @@ class SoundEngine:
 
         # Load SFX
         try:
-            self.shoot_sound = pygame.mixer.Sound("assets/sounds/shoot.wav")
+            self.shoot_sound = pygame.mixer.Sound(resource_path("assets/sounds/shoot.wav"))
             self.shoot_sound.set_volume(0.15)
         except Exception:
             self.shoot_sound = None
 
         try:
-            self.explosion_sound = pygame.mixer.Sound("assets/sounds/explosion.wav")
+            self.explosion_sound = pygame.mixer.Sound(resource_path("assets/sounds/explosion.wav"))
             self.explosion_sound.set_volume(0.3)
         except Exception:
             self.explosion_sound = None
 
         # Load BGM (nhạc nền loop vô tận)
         try:
-            pygame.mixer.music.load("assets/sounds/bgm.mp3")
+            pygame.mixer.music.load(resource_path("assets/sounds/bgm.mp3"))
             pygame.mixer.music.set_volume(0.3)
             pygame.mixer.music.play(-1)
         except Exception:

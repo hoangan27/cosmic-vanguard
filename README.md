@@ -155,6 +155,23 @@ Các biện pháp tối ưu hiện có:
 - Giới hạn mixer Pygame ở 16 kênh âm thanh.
 - Xóa đạn, enemy, power-up và hiệu ứng khi ra khỏi màn hình hoặc hết thời gian.
 
+## Đóng gói EXE
+
+Trên Windows, build gói one-folder bằng:
+
+```powershell
+pip install -r requirements.txt
+python -m PyInstaller --noconsole --onedir --name CosmicVanguard --add-data "assets;assets" main.py
+```
+
+Sau khi build, chạy file:
+
+```text
+dist\CosmicVanguard\CosmicVanguard.exe
+```
+
+Phân phối cả thư mục `dist\CosmicVanguard`, không chỉ riêng file `.exe`.
+
 ## Lưu trữ
 
 High score được lưu tại `high_score.txt` ở thư mục gốc dự án. File này bị ignore bởi Git vì là dữ liệu runtime của từng máy.

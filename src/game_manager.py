@@ -1,5 +1,6 @@
 import pygame
 import random
+import sys
 from pathlib import Path
 from src.settings import *
 from src.entities.player import Player
@@ -28,7 +29,8 @@ class GameManager:
         self.hud = HUD()
         self.menu_system = MenuSystem()  # <-- Khởi tạo đối tượng MenuSystem
 
-        self.high_score_file = Path(__file__).resolve().parent.parent / "high_score.txt"
+        runtime_dir = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent.parent
+        self.high_score_file = runtime_dir / "high_score.txt"
         self.high_score = self.load_high_score()
         self.reset_game()
 

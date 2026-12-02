@@ -1,4 +1,15 @@
+import os
+import sys
 import pygame
+
+
+def resource_path(relative_path):
+    if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
+        base_path = sys._MEIPASS
+    else:
+        base_path = os.path.abspath(".")
+    return os.path.join(base_path, relative_path)
+
 
 _image_cache = {}
 
@@ -12,7 +23,7 @@ def load_image_auto_crop(path, target_size):
         return _image_cache[cache_key].copy()
 
     try:
-        img = pygame.image.load(path).convert_alpha()
+        img = pygame.image.load(resource_path(path)).convert_alpha()
         
         # 1. Kiểm tra xem ảnh có thực sự có vùng trong suốt không
         has_transparency = False

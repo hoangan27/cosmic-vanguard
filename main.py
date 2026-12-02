@@ -1,13 +1,16 @@
 import pygame
 import sys
+from pathlib import Path
 import traceback
 import logging
 from src.game_manager import GameManager
 from src.settings import WIDTH, HEIGHT
 
 def main():
+    runtime_dir = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
+
     logging.basicConfig(
-        filename="crash.log",
+        filename=runtime_dir / "crash.log",
         level=logging.ERROR,
         format="%(asctime)s - %(levelname)s - %(message)s",
         encoding="utf-8",
