@@ -7,8 +7,8 @@ class HUD:
         self.font = pygame.font.SysFont("Arial", 18, bold=True)
         self.boss_font = pygame.font.SysFont("Arial", 14, bold=True)
 
-    def draw(self, screen, player, score, phase, enemies=None):
-        score_text = self.font.render(f"SCORE: {score}  |  PHASE: {phase}", True, WHITE)
+    def draw(self, screen, player, score, phase, enemies=None, high_score=0):
+        score_text = self.font.render(f"SCORE: {score}  |  HIGH SCORE: {high_score}  |  PHASE: {phase}", True, WHITE)
         screen.blit(score_text, (15, 15))
 
         bar_w, bar_h = 150, 20

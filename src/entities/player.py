@@ -83,9 +83,13 @@ class Player(pygame.sprite.Sprite):
         if is_shooting and self.shoot_cooldown <= 0:
             self.shoot(bullets_group)
 
+    def spawn_bullet(self, bullets_group, x, y, angle, damage, bullet_type="normal"):
+        if len(bullets_group) < 150:
+            bullets_group.add(Bullet(x, y, angle, damage, is_enemy=False, bullet_type=bullet_type))
+
     def shoot(self, bullets_group):
-        # Giới hạn an toàn: Nếu số lượng đạn trên màn hình vượt quá 150 viên, không sinh thêm đạn mới để chống sụt FPS
-        if len(bullets_group) > 150:
+        # Giới hạn an toàn: giữ tối đa 150 đạn player trên màn hình để chống sụt FPS
+        if len(bullets_group) >= 150:
             return
 
         bx = self.rect.centerx + math.cos(self.angle) * 25
@@ -95,7 +99,7 @@ class Player(pygame.sprite.Sprite):
         lvl_damage_bonus = (self.weapon_level - 1) * 3
 
         if self.weapon_type == "normal":
-            bullets_group.add(Bullet(bx, by, self.angle, self.damage + lvl_damage_bonus, is_enemy=False, bullet_type="normal"))
+            self.spawn_bullet(bullets_group, bx, by, self.angle, self.damage + lvl_damage_bonus)
             self.shoot_cooldown = int(12 * cooldown_mult)
 
         elif self.weapon_type == "WEAPON_DOUBLE":
@@ -106,7 +110,7 @@ class Player(pygame.sprite.Sprite):
                 current_offset = start_offset + i * spacing
                 offset_x = math.cos(self.angle + math.pi/2) * current_offset
                 offset_y = math.sin(self.angle + math.pi/2) * current_offset
-                bullets_group.add(Bullet(bx + offset_x, by + offset_y, self.angle, self.damage + lvl_damage_bonus, is_enemy=False, bullet_type="normal"))
+                self.spawn_bullet(bullets_group, bx + offset_x, by + offset_y, self.angle, self.damage + lvl_damage_bonus)
             self.shoot_cooldown = int(10 * cooldown_mult)
 
         elif self.weapon_type == "WEAPON_SPREAD":
@@ -119,7 +123,7 @@ class Player(pygame.sprite.Sprite):
 
             spread_dmg = self.damage + lvl_damage_bonus
             for angle_offset in angles:
-                bullets_group.add(Bullet(bx, by, self.angle + angle_offset, spread_dmg, is_enemy=False, bullet_type="normal"))
+                self.spawn_bullet(bullets_group, bx, by, self.angle + angle_offset, spread_dmg)
             self.shoot_cooldown = int(11 * cooldown_mult)
 
         elif self.weapon_type == "WEAPON_LASER":
@@ -128,14 +132,14 @@ class Player(pygame.sprite.Sprite):
                 offset_shift = (i - (laser_count - 1) / 2) * 8
                 lx = bx + math.cos(self.angle + math.pi/2) * offset_shift
                 ly = by + math.sin(self.angle + math.pi/2) * offset_shift
-                bullets_group.add(Bullet(lx, ly, self.angle, self.damage * (1.2 + 0.3 * self.weapon_level), is_enemy=False, bullet_type="laser"))
+                self.spawn_bullet(bullets_group, lx, ly, self.angle, self.damage * (1.2 + 0.3 * self.weapon_level), bullet_type="laser")
             self.shoot_cooldown = int(10 * cooldown_mult)
 
         if self.drone_active:
             for side_offset in [-25, 25]:
                 dx_drone = math.cos(self.angle + math.pi/2) * side_offset
                 dy_drone = math.sin(self.angle + math.pi/2) * side_offset
-                bullets_group.add(Bullet(bx + dx_drone, by + dy_drone, self.angle, self.damage * 0.6, is_enemy=False, bullet_type="normal"))
+                self.spawn_bullet(bullets_group, bx + dx_drone, by + dy_drone, self.angle, self.damage * 0.6)
 
         if self.sound_engine:
             self.sound_engine.play_shoot()

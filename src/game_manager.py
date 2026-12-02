@@ -1,5 +1,6 @@
 import pygame
 import random
+from pathlib import Path
 from src.settings import *
 from src.entities.player import Player
 from src.entities.enemy import Enemy
@@ -27,7 +28,23 @@ class GameManager:
         self.hud = HUD()
         self.menu_system = MenuSystem()  # <-- Khởi tạo đối tượng MenuSystem
 
+        self.high_score_file = Path(__file__).resolve().parent.parent / "high_score.txt"
+        self.high_score = self.load_high_score()
         self.reset_game()
+
+    def load_high_score(self):
+        try:
+            return max(0, int(self.high_score_file.read_text(encoding="utf-8").strip()))
+        except (OSError, ValueError):
+            return 0
+
+    def update_high_score(self):
+        if self.score > self.high_score:
+            self.high_score = self.score
+            try:
+                self.high_score_file.write_text(str(self.high_score), encoding="utf-8")
+            except OSError:
+                pass
 
     def reset_game(self):
         self.phase = 1
@@ -77,9 +94,7 @@ class GameManager:
                 self.menu_system.handle_pause_events(event, self)
 
             elif current_state == STATE_GAMEOVER:
-                if event.type == pygame.KEYDOWN and event.key == pygame.K_r:
-                    self.reset_game()
-                    self.state_manager.change_state(STATE_PLAYING)
+                self.menu_system.handle_game_over_events(event, self)
 
     def update(self):
         if self.state_manager.current_state != STATE_PLAYING:
@@ -116,6 +131,7 @@ class GameManager:
         self.collision_manager.check_all_collisions(self)
 
         if self.player.hp <= 0:
+            self.update_high_score()
             self.state_manager.change_state(STATE_GAMEOVER)
 
     def draw(self):
@@ -126,7 +142,7 @@ class GameManager:
 
         if state == STATE_MENU:
             # Gọi hàm vẽ Menu chính từ MenuSystem
-            self.menu_system.draw_main_menu(self.screen)
+            self.menu_system.draw_main_menu(self.screen, self.high_score)
 
         elif state in [STATE_PLAYING, STATE_PAUSED]:
             self.all_sprites.draw(self.screen)
@@ -136,7 +152,7 @@ class GameManager:
             self.powerups.draw(self.screen)
             self.explosions.draw(self.screen)
 
-            self.hud.draw(self.screen, self.player, self.score, self.phase, self.enemies)
+            self.hud.draw(self.screen, self.player, self.score, self.phase, self.enemies, self.high_score)
 
             # Thông báo chuyển Phase
             if self.phase_notification_timer > 0:
@@ -150,14 +166,6 @@ class GameManager:
                 self.menu_system.draw_pause_menu(self.screen)
 
         elif state == STATE_GAMEOVER:
-            font_over = pygame.font.SysFont("Arial", 50, bold=True)
-            font_prompt = pygame.font.SysFont("Arial", 25)
-            game_over_text = font_over.render("GAME OVER", True, RED)
-            score_text = font_prompt.render(f"Final Score: {self.score}", True, WHITE)
-            restart_text = font_prompt.render("Press R to Restart", True, WHITE)
-
-            self.screen.blit(game_over_text, (WIDTH // 2 - game_over_text.get_width() // 2, HEIGHT // 2 - 120))
-            self.screen.blit(score_text, (WIDTH // 2 - score_text.get_width() // 2, HEIGHT // 2 - 30))
-            self.screen.blit(restart_text, (WIDTH // 2 - restart_text.get_width() // 2, HEIGHT // 2 + 20))
+            self.menu_system.draw_game_over_menu(self.screen, self.score, self.high_score)
 
         pygame.display.flip()

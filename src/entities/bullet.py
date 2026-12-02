@@ -4,6 +4,8 @@ from src.settings import WIDTH, HEIGHT
 from src.systems.utils import load_image_auto_crop
 
 class Bullet(pygame.sprite.Sprite):
+    _rotated_image_cache = {}
+
     def __init__(self, x, y, angle, damage=10, is_enemy=False, bullet_type="normal"):
         super().__init__()
 
@@ -25,7 +27,12 @@ class Bullet(pygame.sprite.Sprite):
                     img.fill((50, 255, 50))
 
         self.original_image = img
-        self.image = pygame.transform.rotate(self.original_image, -math.degrees(angle) - 90)
+        angle_key = round((-math.degrees(angle) - 90) / 4) * 4
+        image_key = (id(img), angle_key)
+        self.image = Bullet._rotated_image_cache.get(image_key)
+        if self.image is None:
+            self.image = pygame.transform.rotate(img, angle_key)
+            Bullet._rotated_image_cache[image_key] = self.image
         self.rect = self.image.get_rect(center=(x, y))
 
         self.speed = 16 if bullet_type == "laser" else 12

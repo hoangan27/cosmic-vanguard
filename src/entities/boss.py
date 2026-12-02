@@ -67,12 +67,16 @@ class Boss(Enemy):
 
         if current_skill == "SPREAD":
             for off in [-0.3, -0.15, 0, 0.15, 0.3]:
+                if len(enemy_bullets_group) >= 300:
+                    break
                 enemy_bullets_group.add(Bullet(self.rect.centerx, self.rect.bottom,
                                                base_angle + off, self.bullet_damage, True))
             self.attack_cooldown = max(30, 60 - (self.phase - 1) * 5)
 
         elif current_skill == "RADIAL":
             for i in range(12):
+                if len(enemy_bullets_group) >= 300:
+                    break
                 enemy_bullets_group.add(Bullet(self.rect.centerx, self.rect.centery,
                                                i * (2 * math.pi / 12),
                                                self.bullet_damage, True))

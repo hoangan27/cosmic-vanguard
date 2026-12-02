@@ -1,10 +1,16 @@
 import pygame
 
+_image_cache = {}
+
 def load_image_auto_crop(path, target_size):
     """
     Load ảnh, tự động cắt bỏ viền trong suốt thừa rồi scale về kích thước mong muốn.
     Tự động xử lý cả trường hợp ảnh có nền trắng/đen (không trong suốt).
     """
+    cache_key = (path, target_size)
+    if cache_key in _image_cache:
+        return _image_cache[cache_key].copy()
+
     try:
         img = pygame.image.load(path).convert_alpha()
         
@@ -32,7 +38,8 @@ def load_image_auto_crop(path, target_size):
             
         # 4. Scale chính xác về kích thước đích
         img = pygame.transform.smoothscale(img, target_size)
-        return img
+        _image_cache[cache_key] = img
+        return img.copy()
     except Exception as e:
         print(f"⚠️ Không load được ảnh '{path}': {e}")
         return None

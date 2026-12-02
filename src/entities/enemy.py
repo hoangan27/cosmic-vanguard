@@ -59,6 +59,7 @@ class Enemy(pygame.sprite.Sprite):
                 self.shoot_cooldown -= 1
             else:
                 dmg = 15 + (self.phase - 1) * 5
-                enemy_bullets_group.add(Bullet(self.rect.centerx, self.rect.centery,
-                                               angle, dmg, is_enemy=True))
+                if len(enemy_bullets_group) < 300:
+                    enemy_bullets_group.add(Bullet(self.rect.centerx, self.rect.centery,
+                                                   angle, dmg, is_enemy=True))
                 self.shoot_cooldown = max(30, random.randint(90, 150) - (self.phase - 1) * 10)

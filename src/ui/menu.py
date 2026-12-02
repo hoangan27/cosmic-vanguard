@@ -16,6 +16,11 @@ class MenuSystem:
         self.pause_options = ["RESUME", "RESTART", "MAIN MENU"]
         self.selected_pause = 0
         self.pause_rects = []  # Lưu vùng chứa (Rect) của từng mục pause menu
+
+        # Game Over Menu options
+        self.game_over_options = ["RESTART", "MAIN MENU", "QUIT"]
+        self.selected_game_over = 0
+        self.game_over_rects = []
         
         self.show_controls = False
 
@@ -92,7 +97,7 @@ class MenuSystem:
             game_manager.reset_game()
             game_manager.state_manager.change_state(STATE_MENU)
 
-    def draw_main_menu(self, screen):
+    def draw_main_menu(self, screen, high_score=0):
         overlay = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
         overlay.fill((0, 0, 0, 180))
         screen.blit(overlay, (0, 0))
@@ -115,6 +120,9 @@ class MenuSystem:
                 txt = self.font_item.render(line, True, color)
                 screen.blit(txt, (WIDTH // 2 - txt.get_width() // 2, HEIGHT // 2 - 80 + i * 30))
         else:
+            high_score_text = self.font_item.render(f"HIGH SCORE: {high_score}", True, YELLOW)
+            screen.blit(high_score_text, (WIDTH // 2 - high_score_text.get_width() // 2, HEIGHT // 2 - 100))
+
             self.main_rects = []
             for i, option in enumerate(self.main_options):
                 color = YELLOW if i == self.selected_main else WHITE
@@ -126,6 +134,61 @@ class MenuSystem:
                 rect = pygame.Rect(x, y, txt.get_width(), txt.get_height())
                 self.main_rects.append(rect)
                 screen.blit(txt, (x, y))
+
+    def handle_game_over_events(self, event, game_manager):
+        if event.type == pygame.KEYDOWN:
+            if event.key == pygame.K_r:
+                self._execute_game_over_option(0, game_manager)
+            elif event.key in [pygame.K_UP, pygame.K_w]:
+                self.selected_game_over = (self.selected_game_over - 1) % len(self.game_over_options)
+            elif event.key in [pygame.K_DOWN, pygame.K_s]:
+                self.selected_game_over = (self.selected_game_over + 1) % len(self.game_over_options)
+            elif event.key in [pygame.K_RETURN, pygame.K_SPACE]:
+                self._execute_game_over_option(self.selected_game_over, game_manager)
+        elif event.type == pygame.MOUSEMOTION:
+            for i, rect in enumerate(self.game_over_rects):
+                if rect.collidepoint(event.pos):
+                    self.selected_game_over = i
+        elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            for i, rect in enumerate(self.game_over_rects):
+                if rect.collidepoint(event.pos):
+                    self.selected_game_over = i
+                    self._execute_game_over_option(i, game_manager)
+
+    def _execute_game_over_option(self, index, game_manager):
+        if index == 0:
+            game_manager.reset_game()
+            game_manager.state_manager.change_state(STATE_PLAYING)
+        elif index == 1:
+            game_manager.reset_game()
+            game_manager.state_manager.change_state(STATE_MENU)
+        elif index == 2:
+            game_manager.running = False
+
+    def draw_game_over_menu(self, screen, score, high_score):
+        overlay = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
+        overlay.fill((0, 0, 0, 200))
+        screen.blit(overlay, (0, 0))
+
+        title = self.font_title.render("GAME OVER", True, RED)
+        screen.blit(title, (WIDTH // 2 - title.get_width() // 2, HEIGHT // 3 - 100))
+
+        final_score = self.font_item.render(f"FINAL SCORE: {score}", True, WHITE)
+        screen.blit(final_score, (WIDTH // 2 - final_score.get_width() // 2, HEIGHT // 3 - 35))
+
+        high_score_text = self.font_item.render(f"HIGH SCORE: {high_score}", True, YELLOW)
+        screen.blit(high_score_text, (WIDTH // 2 - high_score_text.get_width() // 2, HEIGHT // 3 + 5))
+
+        self.game_over_rects = []
+        for i, option in enumerate(self.game_over_options):
+            color = YELLOW if i == self.selected_game_over else WHITE
+            prefix = "> " if i == self.selected_game_over else "   "
+            text = self.font_item.render(prefix + option, True, color)
+            x = WIDTH // 2 - text.get_width() // 2
+            y = HEIGHT // 2 + i * 50
+            rect = pygame.Rect(x, y, text.get_width(), text.get_height())
+            self.game_over_rects.append(rect)
+            screen.blit(text, (x, y))
 
     def draw_pause_menu(self, screen):
         overlay = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
