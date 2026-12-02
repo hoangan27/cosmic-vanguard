@@ -47,7 +47,7 @@ class CollisionManager:
                         game_manager.explosions.add(Explosion(enemy_center))
                         game_manager.player.take_damage(20 + (game_manager.phase - 1) * 5)
 
-        # 4. Player nhặt PowerUp
+# 4. Player nhặt PowerUp
         hits = pygame.sprite.spritecollide(game_manager.player,
                                            game_manager.powerups, True)
         for p in hits:
@@ -56,3 +56,11 @@ class CollisionManager:
                                              game_manager.player.hp + 30)
             elif p.type == "RAPID_FIRE":
                 game_manager.player.rapid_fire_timer = 300
+            elif p.type in ["WEAPON_DOUBLE", "WEAPON_SPREAD", "WEAPON_LASER"]:
+                if game_manager.player.weapon_type == p.type:
+                    # Nhặt trùng loại súng -> Tăng cấp (tối đa cấp 3)
+                    game_manager.player.weapon_level = min(3, game_manager.player.weapon_level + 1)
+                else:
+                    # Nhặt súng khác -> Đổi loại súng và đặt lại cấp 1
+                    game_manager.player.weapon_type = p.type
+                    game_manager.player.weapon_level = 1

@@ -25,7 +25,13 @@ class Player(pygame.sprite.Sprite):
         self.speed = 5
         self.angle = 0
         self.shoot_cooldown = 0
+        
         self.rapid_fire_timer = 0
+        self.shield_timer = 0
+        self.drone_active = False
+        
+        self.weapon_type = "normal"
+        self.weapon_level = 1
         self.invincible_timer = 0
 
     def level_up(self):
@@ -36,24 +42,29 @@ class Player(pygame.sprite.Sprite):
         self.speed += 0.2
 
     def take_damage(self, dmg):
+        if self.shield_timer > 0:
+            return
         if self.invincible_timer > 0:
             return
         self.hp -= dmg
         self.invincible_timer = 60
 
     def update(self, dx, dy, angle, is_shooting, bullets_group):
-        # Di chuyển
         self.rect.x += dx * self.speed
         self.rect.y += dy * self.speed
         self.rect.clamp_ip(pygame.Rect(0, 0, WIDTH, HEIGHT))
 
-        # Xoay theo chuột
         self.angle = angle
+        
+        base_img = self.original_image.copy()
+        if self.shield_timer > 0:
+            self.shield_timer -= 1
+            pygame.draw.circle(base_img, (0, 220, 255, 120), (base_img.get_width()//2, base_img.get_height()//2), 26, 3)
+
         self.image = pygame.transform.rotate(
-            self.original_image, -math.degrees(self.angle) - 90)
+            base_img, -math.degrees(self.angle) - 90)
         self.rect = self.image.get_rect(center=self.rect.center)
 
-        # Nhấp nháy khi bất tử
         if self.invincible_timer > 0:
             self.invincible_timer -= 1
             if (self.invincible_timer // 5) % 2 == 0:
@@ -61,20 +72,70 @@ class Player(pygame.sprite.Sprite):
             else:
                 self.image.set_alpha(255)
         else:
-            self.image.set_alpha(255)
+            if self.shield_timer <= 0:
+                self.image.set_alpha(255)
 
-        # Hồi chiêu
-        if self.shoot_cooldown > 0: self.shoot_cooldown -= 1
-        if self.rapid_fire_timer > 0: self.rapid_fire_timer -= 1
+        if self.shoot_cooldown > 0: 
+            self.shoot_cooldown -= 1
+        if self.rapid_fire_timer > 0: 
+            self.rapid_fire_timer -= 1
 
-        # Bắn
         if is_shooting and self.shoot_cooldown <= 0:
             self.shoot(bullets_group)
 
     def shoot(self, bullets_group):
+        # Giới hạn an toàn: Nếu số lượng đạn trên màn hình vượt quá 150 viên, không sinh thêm đạn mới để chống sụt FPS
+        if len(bullets_group) > 150:
+            return
+
         bx = self.rect.centerx + math.cos(self.angle) * 25
         by = self.rect.centery + math.sin(self.angle) * 25
-        bullets_group.add(Bullet(bx, by, self.angle, self.damage, is_enemy=False))
-        self.shoot_cooldown = 5 if self.rapid_fire_timer > 0 else 12
+
+        cooldown_mult = 0.5 if self.rapid_fire_timer > 0 else 1.0
+        lvl_damage_bonus = (self.weapon_level - 1) * 3
+
+        if self.weapon_type == "normal":
+            bullets_group.add(Bullet(bx, by, self.angle, self.damage + lvl_damage_bonus, is_enemy=False, bullet_type="normal"))
+            self.shoot_cooldown = int(12 * cooldown_mult)
+
+        elif self.weapon_type == "WEAPON_DOUBLE":
+            bullet_count = self.weapon_level + 1
+            spacing = 8  
+            start_offset = -(bullet_count - 1) * spacing / 2
+            for i in range(bullet_count):
+                current_offset = start_offset + i * spacing
+                offset_x = math.cos(self.angle + math.pi/2) * current_offset
+                offset_y = math.sin(self.angle + math.pi/2) * current_offset
+                bullets_group.add(Bullet(bx + offset_x, by + offset_y, self.angle, self.damage + lvl_damage_bonus, is_enemy=False, bullet_type="normal"))
+            self.shoot_cooldown = int(10 * cooldown_mult)
+
+        elif self.weapon_type == "WEAPON_SPREAD":
+            if self.weapon_level == 1:
+                angles = [-0.22, 0, 0.22]
+            elif self.weapon_level == 2:
+                angles = [-0.32, -0.16, 0, 0.16, 0.32]
+            else:
+                angles = [-0.42, -0.28, -0.14, 0, 0.14, 0.28, 0.42]
+
+            spread_dmg = self.damage + lvl_damage_bonus
+            for angle_offset in angles:
+                bullets_group.add(Bullet(bx, by, self.angle + angle_offset, spread_dmg, is_enemy=False, bullet_type="normal"))
+            self.shoot_cooldown = int(11 * cooldown_mult)
+
+        elif self.weapon_type == "WEAPON_LASER":
+            laser_count = self.weapon_level
+            for i in range(laser_count):
+                offset_shift = (i - (laser_count - 1) / 2) * 8
+                lx = bx + math.cos(self.angle + math.pi/2) * offset_shift
+                ly = by + math.sin(self.angle + math.pi/2) * offset_shift
+                bullets_group.add(Bullet(lx, ly, self.angle, self.damage * (1.2 + 0.3 * self.weapon_level), is_enemy=False, bullet_type="laser"))
+            self.shoot_cooldown = int(10 * cooldown_mult)
+
+        if self.drone_active:
+            for side_offset in [-25, 25]:
+                dx_drone = math.cos(self.angle + math.pi/2) * side_offset
+                dy_drone = math.sin(self.angle + math.pi/2) * side_offset
+                bullets_group.add(Bullet(bx + dx_drone, by + dy_drone, self.angle, self.damage * 0.6, is_enemy=False, bullet_type="normal"))
+
         if self.sound_engine:
             self.sound_engine.play_shoot()

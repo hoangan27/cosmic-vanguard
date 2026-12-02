@@ -21,11 +21,17 @@ class HUD:
         hp_text = self.font.render(f"LV.{player.level} HP: {int(player.hp)}", True, WHITE)
         screen.blit(hp_text, (bar_x + bar_w + 10, bar_y))
 
-        if player.rapid_fire_timer > 0:
-            buff_text = self.font.render("RAPID FIRE ACTIVE", True, YELLOW)
-            screen.blit(buff_text, (WIDTH - 160, 15))
+        # Hiển thị loại vũ khí và cấp độ hiện tại (Lv.1 -> Lv.3)
+        if hasattr(player, 'weapon_type') and player.weapon_type != "normal":
+            weapon_name = player.weapon_type.replace("WEAPON_", "")
+            gun_text = self.font.render(f"GUN: {weapon_name} (LV.{player.weapon_level})", True, YELLOW)
+            screen.blit(gun_text, (WIDTH - 210, 15))
+
+        if hasattr(player, 'rapid_fire_timer') and player.rapid_fire_timer > 0:
+            buff_text = self.font.render("RAPID FIRE", True, YELLOW)
+            screen.blit(buff_text, (WIDTH - 210, 40))
             buff_ratio = player.rapid_fire_timer / 300
-            pygame.draw.rect(screen, YELLOW, (WIDTH - 160, 35, int(140 * buff_ratio), 8))
+            pygame.draw.rect(screen, YELLOW, (WIDTH - 210, 62, int(140 * buff_ratio), 8))
 
         if enemies is not None:
             for enemy in enemies:

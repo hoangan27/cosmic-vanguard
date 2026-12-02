@@ -6,32 +6,37 @@ from src.systems.utils import load_image_auto_crop
 class PowerUp(pygame.sprite.Sprite):
     def __init__(self, x, y):
         super().__init__()
-        self.type = random.choice(["HEAL", "RAPID_FIRE"])
+        # Thêm lại RAPID_FIRE vào pool power-up
+        self.type = random.choice(["HEAL", "RAPID_FIRE", "WEAPON_DOUBLE", "WEAPON_SPREAD", "WEAPON_LASER"])
 
-        # Load ảnh theo loại vật phẩm
         if self.type == "HEAL":
             img = load_image_auto_crop("assets/images/powerup_heal.png", (30, 30))
             if img is None:
-                img = pygame.Surface((30, 30))
-                img.fill((0, 255, 0))  # Xanh lá
-        else:  # RAPID_FIRE
+                img = pygame.Surface((30, 30)); img.fill((0, 255, 0))
+        elif self.type == "RAPID_FIRE":
             img = load_image_auto_crop("assets/images/powerup_rapid.png", (30, 30))
             if img is None:
-                img = pygame.Surface((30, 30))
-                img.fill((255, 255, 0))  # Vàng
+                img = pygame.Surface((30, 30)); img.fill((255, 255, 0)) # Vàng
+        elif self.type == "WEAPON_DOUBLE":
+            img = load_image_auto_crop("assets/images/powerup_double.png", (30, 30))
+            if img is None:
+                img = pygame.Surface((30, 30)); img.fill((0, 150, 255))
+        elif self.type == "WEAPON_SPREAD":
+            img = load_image_auto_crop("assets/images/powerup_spread.png", (30, 30))
+            if img is None:
+                img = pygame.Surface((30, 30)); img.fill((255, 165, 0))
+        else:  # WEAPON_LASER
+            img = load_image_auto_crop("assets/images/powerup_laser.png", (30, 30))
+            if img is None:
+                img = pygame.Surface((30, 30)); img.fill((255, 0, 255))
 
         self.image = img
         self.rect = self.image.get_rect(center=(x, y))
         self.speed = 2
-
-        # Hiệu ứng nhấp nháy nhẹ để dễ nhìn
         self.pulse_timer = 0
 
     def update(self):
-        # Rớt xuống
         self.rect.y += self.speed
-        
-        # Nhấp nháy nhẹ (tạo cảm giác lấp lánh)
         self.pulse_timer += 1
         if self.pulse_timer % 20 < 10:
             self.image.set_alpha(255)
