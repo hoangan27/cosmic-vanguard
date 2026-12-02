@@ -1,0 +1,24 @@
+# Kích thước màn hình dọc
+WIDTH, HEIGHT = 540, 960
+FPS = 60
+
+# Màu sắc cơ bản
+WHITE = (255, 255, 255)
+BLACK = (0, 0, 0)
+RED = (255, 0, 0)
+GREEN = (0, 255, 0)
+BLUE = (0, 150, 255)
+YELLOW = (255, 255, 0)
+PURPLE = (150, 0, 150)
+ORANGE = (255, 150, 50)
+
+# Màu bổ sung cho Menu
+CYAN = (0, 255, 255)
+GRAY = (150, 150, 150)
+
+# Trạng thái của Game
+STATE_MENU = "MENU"
+STATE_PLAYING = "PLAYING"
+STATE_PAUSED = "PAUSED"
+STATE_GAMEOVER = "GAMEOVER"
+STATE_INSTRUCTIONS = "INSTRUCTIONS"
