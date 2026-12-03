@@ -4,7 +4,9 @@ import pygame
 
 from src.entities.bullet import Bullet
 from src.entities.player import Player
+from src.entities.boss import Boss
 from src.game_manager import GameManager
+from src.systems.boss_ai import BossAI
 
 
 def test_player_bullet_limit_is_enforced(pygame_session):
@@ -57,3 +59,37 @@ def test_game_over_menu_restart_changes_state(pygame_session):
     game.menu_system._execute_game_over_option(0, game)
 
     assert game.state_manager.current_state == STATE_PLAYING
+
+
+def test_boss_ai_uses_barrage_when_boss_health_is_low(pygame_session):
+    ai = BossAI()
+
+    skill = ai.choose_skill(
+        boss_hp_ratio=0.2,
+        player_hp_ratio=0.8,
+        distance=500,
+        minion_count=0,
+        player_bullet_count=5,
+    )
+
+    assert skill == "BARRAGE"
+
+
+def test_boss_ai_uses_radial_when_player_is_close(pygame_session):
+    ai = BossAI()
+
+    skill = ai.choose_skill(
+        boss_hp_ratio=0.8,
+        player_hp_ratio=1.0,
+        distance=200,
+        minion_count=1,
+        player_bullet_count=5,
+    )
+
+    assert skill == "RADIAL"
+
+
+def test_boss_has_complete_ai_skill_set(pygame_session):
+    boss = Boss(Player())
+
+    assert boss.skills == ["SPREAD", "RADIAL", "SUMMON", "LASER", "BARRAGE"]

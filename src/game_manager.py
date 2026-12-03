@@ -122,7 +122,11 @@ class GameManager:
 
         # Update entities
         self.player_bullets.update()
-        self.enemies.update(self.enemy_bullets, self.enemies)
+        for enemy in list(self.enemies):
+            if isinstance(enemy, Boss):
+                enemy.update(self.enemy_bullets, self.enemies, self.player_bullets)
+            else:
+                enemy.update(self.enemy_bullets, self.enemies)
         self.enemy_bullets.update()
         self.powerups.update()
         self.explosions.update()

@@ -27,7 +27,8 @@ Người chơi điều khiển tàu vũ trụ, né tránh và tiêu diệt quái
 
 - Di chuyển và ngắm tàu bằng bàn phím và chuột.
 - Hai loại enemy: cận chiến và tầm xa.
-- Boss với ba kiểu tấn công: spread, radial và summon.
+- Boss với AI quyết định kỹ năng dựa trên khoảng cách, máu boss/player, số lính và áp lực đạn.
+- Boss có năm kiểu tấn công: spread, radial, summon, laser và barrage.
 - Hệ thống phase, tăng cấp nhân vật và điểm số.
 - Hệ thống máu, shield, rapid fire và nhiều loại vũ khí.
 - Power-up hồi máu, tăng tốc độ bắn và thay đổi vũ khí.
@@ -89,6 +90,7 @@ Test hiện tại bao gồm:
 - Lưu và đọc high score.
 - Chặn giá trị high score âm.
 - Chuyển trạng thái khi chọn Restart ở menu game over.
+- Boss AI chọn `SUMMON` khi máu thấp và `RADIAL` khi player ở gần.
 
 Các test Pygame sử dụng màn hình dummy để không cần cửa sổ đồ họa.
 
