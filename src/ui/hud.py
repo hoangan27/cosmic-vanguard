@@ -47,3 +47,20 @@ class HUD:
                     screen.blit(b_text, (enemy.rect.centerx - b_text.get_width() // 2,
                                          b_y - 16))
                     break
+
+    def draw_wave_status(self, screen, wave_number, player):
+        wave_text = self.font.render(f"WAVE: {wave_number}", True, WHITE)
+        screen.blit(wave_text, (15, 75))
+        self.draw_active_skill(screen, player)
+
+    def draw_active_skill(self, screen, player):
+        if not player.active_skill:
+            return
+        remaining = (player.active_skill_cooldown + 59) // 60
+        text = (
+            f"E: {player.active_skill} READY"
+            if player.active_skill_cooldown <= 0
+            else f"E: {player.active_skill} {remaining}s"
+        )
+        skill_text = self.font.render(text, True, YELLOW)
+        screen.blit(skill_text, (15, 100))

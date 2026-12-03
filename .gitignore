@@ -222,3 +222,4 @@ __marimo__/
 # Project runtime files
 crash.log
 high_score.txt
+run_stats.json

@@ -1,7 +1,7 @@
 import pygame
 import math
 import random
-from src.settings import WIDTH
+from src.settings import HEIGHT, WIDTH
 from src.entities.enemy import Enemy
 from src.entities.bullet import Bullet
 from src.systems.utils import load_image_auto_crop
@@ -32,6 +32,10 @@ class Boss(Enemy):
         self.hit_flash_timer = 0
         self.bullet_damage = 20 + (phase - 1) * 5
         self.ai = BossAI()
+        self.telegraph_timer = 0
+        self.telegraph_angle = 0.0
+        self.telegraph_font = pygame.font.SysFont("Arial", 20, bold=True)
+        self.telegraph_surface = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
 
     def update(self, enemy_bullets_group, enemies_group=None, player_bullets_group=None):
         # Hiệu ứng nháy trắng khi trúng đạn
@@ -52,7 +56,7 @@ class Boss(Enemy):
 
         # AI quyết định kỹ năng dựa trên trạng thái trận đấu
         self.skill_timer -= 1
-        if self.skill_timer <= 0:
+        if self.skill_timer <= 0 and self.telegraph_timer <= 0:
             distance = math.hypot(
                 self.player.rect.centerx - self.rect.centerx,
                 self.player.rect.centery - self.rect.centery,
@@ -74,6 +78,7 @@ class Boss(Enemy):
                 distance,
                 minion_count,
                 player_bullet_count,
+                getattr(self, "player_behavior", None),
             )
             self.current_skill_index = self.skills.index(chosen_skill)
             self.skill_timer = 180
@@ -85,10 +90,24 @@ class Boss(Enemy):
             return
 
         current_skill = self.skills[self.current_skill_index]
-        dx = self.player.rect.centerx - self.rect.centerx
-        dy = self.player.rect.centery - self.rect.centery
+        target_x, target_y = self.player.rect.center
+        player_behavior = getattr(self, "player_behavior", None)
+        if player_behavior and player_behavior.has_observations:
+            target_x, target_y = player_behavior.predicted_position(self.player, 18)
+        dx = target_x - self.rect.centerx
+        dy = target_y - self.rect.centery
         base_angle = math.atan2(dy, dx)
 
+        if self.telegraph_timer <= 0:
+            self.telegraph_timer = 36
+            self.telegraph_angle = base_angle
+            return
+
+        self.telegraph_timer -= 1
+        if self.telegraph_timer > 0:
+            return
+
+        base_angle = self.telegraph_angle
         if current_skill == "SPREAD":
             for off in [-0.3, -0.15, 0, 0.15, 0.3]:
                 if len(enemy_bullets_group) >= 300:
@@ -148,3 +167,41 @@ class Boss(Enemy):
                     True,
                 ))
             self.attack_cooldown = max(25, 40 - (self.phase - 1) * 3)
+
+    def draw_telegraph(self, screen):
+        if self.telegraph_timer <= 0:
+            return
+
+        warning = self.telegraph_surface
+        warning.fill((0, 0, 0, 0))
+        color = (255, 55, 55, 150)
+        center = self.rect.center
+
+        if self.skills[self.current_skill_index] == "RADIAL":
+            for radius in (80, 145, 210):
+                pygame.draw.circle(warning, color, center, radius, 3)
+        elif self.skills[self.current_skill_index] == "SUMMON":
+            pygame.draw.circle(warning, (255, 180, 40, 170),
+                               (self.rect.centerx, self.rect.bottom + 25), 55, 4)
+        else:
+            offsets = [-0.3, -0.15, 0, 0.15, 0.3]
+            if self.skills[self.current_skill_index] == "LASER":
+                offsets = [-0.12, 0, 0.12]
+            elif self.skills[self.current_skill_index] == "BARRAGE":
+                offsets = [-0.4, -0.2, 0, 0.2, 0.4]
+
+            for offset in offsets:
+                angle = self.telegraph_angle + offset
+                endpoint = (
+                    int(center[0] + math.cos(angle) * max(WIDTH, HEIGHT)),
+                    int(center[1] + math.sin(angle) * max(WIDTH, HEIGHT)),
+                )
+                pygame.draw.line(warning, color, center, endpoint, 3)
+
+        screen.blit(warning, (0, 0))
+        label = self.telegraph_font.render(
+            f"WARNING: {self.skills[self.current_skill_index]}",
+            True,
+            (255, 80, 80),
+        )
+        screen.blit(label, (WIDTH // 2 - label.get_width() // 2, 85))

@@ -11,6 +11,8 @@ class CollisionManager:
                                           game_manager.enemies, True, False)
         for bullet, enemy_list in hits.items():
             for enemy in enemy_list:
+                if enemy not in game_manager.enemies:
+                    continue
                 enemy.hp -= bullet.damage
                 if isinstance(enemy, Boss):
                     enemy.hit_flash_timer = 3
@@ -19,12 +21,20 @@ class CollisionManager:
                     # Lưu tọa độ TRƯỚC khi kill
                     center = enemy.rect.center
                     enemy.kill()
+                    game_manager.run_statistics.record_enemy_defeat(
+                        isinstance(enemy, Boss)
+                    )
                     game_manager.sound_engine.play_explosion()
                     game_manager.explosions.add(Explosion(center))
 
                     if isinstance(enemy, Boss):
                         game_manager.score += 500 * game_manager.phase
                         game_manager.next_phase()
+                    elif enemy.enemy_type == "BONUS":
+                        game_manager.score += enemy.bonus_value
+                        game_manager.powerups.add(PowerUp(
+                            center[0], center[1], "SCORE"
+                        ))
                     else:
                         game_manager.score += 100
                         if random.random() < 0.3:
@@ -41,6 +51,8 @@ class CollisionManager:
             if not isinstance(enemy, Boss):
                 if hasattr(enemy, 'rect') and enemy.rect is not None:
                     if game_manager.player.rect.colliderect(enemy.rect):
+                        if enemy.enemy_type == "BONUS":
+                            continue
                         enemy_center = enemy.rect.center
                         enemy.kill()
                         game_manager.sound_engine.play_explosion()
@@ -56,7 +68,10 @@ class CollisionManager:
                                              game_manager.player.hp + 30)
             elif p.type == "RAPID_FIRE":
                 game_manager.player.rapid_fire_timer = 300
-            elif p.type in ["WEAPON_DOUBLE", "WEAPON_SPREAD", "WEAPON_LASER"]:
+            elif p.type in [
+                "WEAPON_DOUBLE", "WEAPON_SPREAD", "WEAPON_LASER",
+                "WEAPON_RAPID", "WEAPON_MISSILE",
+            ]:
                 if game_manager.player.weapon_type == p.type:
                     # Nhặt trùng loại súng -> Tăng cấp (tối đa cấp 3)
                     game_manager.player.weapon_level = min(3, game_manager.player.weapon_level + 1)
@@ -64,3 +79,7 @@ class CollisionManager:
                     # Nhặt súng khác -> Đổi loại súng và đặt lại cấp 1
                     game_manager.player.weapon_type = p.type
                     game_manager.player.weapon_level = 1
+            elif p.type == "SCORE":
+                game_manager.score += 250
+            elif p.type == "BOMB":
+                game_manager.enemy_bullets.empty()

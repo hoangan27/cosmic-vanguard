@@ -32,6 +32,8 @@ class Player(pygame.sprite.Sprite):
         
         self.weapon_type = "normal"
         self.weapon_level = 1
+        self.active_skill = None
+        self.active_skill_cooldown = 0
         self.invincible_timer = 0
 
     def level_up(self):
@@ -79,6 +81,8 @@ class Player(pygame.sprite.Sprite):
             self.shoot_cooldown -= 1
         if self.rapid_fire_timer > 0: 
             self.rapid_fire_timer -= 1
+        if self.active_skill_cooldown > 0:
+            self.active_skill_cooldown -= 1
 
         if is_shooting and self.shoot_cooldown <= 0:
             self.shoot(bullets_group)
@@ -101,6 +105,22 @@ class Player(pygame.sprite.Sprite):
         if self.weapon_type == "normal":
             self.spawn_bullet(bullets_group, bx, by, self.angle, self.damage + lvl_damage_bonus)
             self.shoot_cooldown = int(12 * cooldown_mult)
+
+        elif self.weapon_type == "WEAPON_RAPID":
+            self.spawn_bullet(
+                bullets_group, bx, by, self.angle,
+                (self.damage + lvl_damage_bonus) * 0.7,
+                bullet_type="rapid",
+            )
+            self.shoot_cooldown = max(2, int(5 * cooldown_mult))
+
+        elif self.weapon_type == "WEAPON_MISSILE":
+            self.spawn_bullet(
+                bullets_group, bx, by, self.angle,
+                (self.damage + lvl_damage_bonus) * 2.2,
+                bullet_type="heavy",
+            )
+            self.shoot_cooldown = int(24 * cooldown_mult)
 
         elif self.weapon_type == "WEAPON_DOUBLE":
             bullet_count = self.weapon_level + 1
@@ -143,3 +163,21 @@ class Player(pygame.sprite.Sprite):
 
         if self.sound_engine:
             self.sound_engine.play_shoot()
+
+    def activate_skill(self, enemy_bullets_group):
+        if self.active_skill is None or self.active_skill_cooldown > 0:
+            return False
+
+        if self.active_skill == "BOMB":
+            enemy_bullets_group.empty()
+        elif self.active_skill == "OVERDRIVE":
+            self.rapid_fire_timer = max(self.rapid_fire_timer, 420)
+        elif self.active_skill == "SHIELD":
+            self.shield_timer = max(self.shield_timer, 480)
+        elif self.active_skill == "REPAIR":
+            self.hp = min(self.max_hp, self.hp + 50)
+        else:
+            raise ValueError(f"Unknown active skill: {self.active_skill}")
+
+        self.active_skill_cooldown = 600
+        return True

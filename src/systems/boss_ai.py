@@ -9,7 +9,8 @@ class BossAI:
         self.last_skill = None
 
     def choose_skill(self, boss_hp_ratio, player_hp_ratio, distance,
-                     minion_count=0, player_bullet_count=0):
+                     minion_count=0, player_bullet_count=0,
+                     player_behavior=None):
         scores = {
             "SPREAD": 1.0,
             "RADIAL": 1.0,
@@ -48,6 +49,19 @@ class BossAI:
             scores["SPREAD"] -= 1.0
         elif player_bullet_count <= 5:
             scores["BARRAGE"] += 1.5
+
+        if player_behavior and player_behavior.has_observations:
+            if player_behavior.stationary_ratio >= 0.45:
+                scores["RADIAL"] += 2.0
+                scores["BARRAGE"] += 1.0
+
+            if player_behavior.horizontal_movement_ratio >= 0.65:
+                scores["LASER"] += 3.0
+                scores["SPREAD"] += 1.5
+
+            if player_behavior.shooting_ratio >= 0.5:
+                scores["SUMMON"] += 2.0
+                scores["BARRAGE"] += 1.0
 
         if self.last_skill:
             scores[self.last_skill] -= 0.5

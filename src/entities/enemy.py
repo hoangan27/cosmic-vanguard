@@ -11,6 +11,7 @@ class Enemy(pygame.sprite.Sprite):
         self.player = player
         self.enemy_type = enemy_type
         self.phase = phase
+        self.bonus_value = 250 if enemy_type == "BONUS" else 0
 
         if self.enemy_type == "MELEE":
             # Kích thước gốc 30x30
@@ -38,9 +39,22 @@ class Enemy(pygame.sprite.Sprite):
         self.shoot_cooldown = random.randint(60, 120)
         # ==========================================
 
-    def update(self, enemy_bullets_group, enemies_group=None):
-        dx = self.player.rect.centerx - self.rect.centerx
-        dy = self.player.rect.centery - self.rect.centery
+    def update(self, enemy_bullets_group, enemies_group=None, player_behavior=None):
+        if self.enemy_type == "BONUS":
+            self.rect.x += self.speed * getattr(self, "formation_direction", 1)
+            if self.rect.right < 0 or self.rect.left > WIDTH:
+                self.kill()
+            return
+
+        target_x, target_y = self.player.rect.center
+        if player_behavior and player_behavior.has_observations:
+            target_x, target_y = player_behavior.predicted_position(
+                self.player,
+                12 if self.enemy_type == "MELEE" else 18,
+            )
+
+        dx = target_x - self.rect.centerx
+        dy = target_y - self.rect.centery
         distance = math.hypot(dx, dy)
         angle = math.atan2(dy, dx)
 
@@ -48,10 +62,17 @@ class Enemy(pygame.sprite.Sprite):
             self.rect.x += math.cos(angle) * self.speed
             self.rect.y += math.sin(angle) * self.speed
         else:  # RANGED
-            if distance > 350:
+            player_is_aggressive = (
+                player_behavior
+                and player_behavior.has_observations
+                and player_behavior.shooting_ratio >= 0.5
+            )
+            approach_distance = 450 if player_is_aggressive else 350
+            retreat_distance = 350 if player_is_aggressive else 250
+            if distance > approach_distance:
                 self.rect.x += math.cos(angle) * self.speed
                 self.rect.y += math.sin(angle) * self.speed
-            elif distance < 250:
+            elif distance < retreat_distance:
                 self.rect.x -= math.cos(angle) * self.speed
                 self.rect.y -= math.sin(angle) * self.speed
 

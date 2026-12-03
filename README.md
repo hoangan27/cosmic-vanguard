@@ -21,15 +21,25 @@
 
 ## Giới thiệu
 
-Người chơi điều khiển tàu vũ trụ, né tránh và tiêu diệt quái vật. Điểm số tăng khi tiêu diệt enemy hoặc boss. Khi đạt mốc điểm nhất định, game chuyển sang phase mới và xuất hiện boss.
+Người chơi điều khiển tàu vũ trụ, né tránh và tiêu diệt enemy. Cứ sau 10 wave được dọn sạch, boss xuất hiện; hạ boss sẽ mở phase tiếp theo và các lựa chọn nâng cấp.
 
 ## Tính năng
 
 - Di chuyển và ngắm tàu bằng bàn phím và chuột.
 - Hai loại enemy: cận chiến và tầm xa.
-- Boss với AI quyết định kỹ năng dựa trên khoảng cách, máu boss/player, số lính và áp lực đạn.
+- Enemy và boss theo dõi xu hướng di chuyển/bắn gần đây của player để dự đoán hướng di chuyển, điều chỉnh ngắm và chọn kỹ năng.
+- Boss AI còn xét khoảng cách, máu hai bên, số lính và áp lực đạn.
 - Boss có năm kiểu tấn công: spread, radial, summon, laser và barrage.
-- Hệ thống phase, tăng cấp nhân vật và điểm số.
+- Cảnh báo trước đòn boss để người chơi kịp nhận diện và né.
+- Sau khi hạ boss, người chơi chọn một trong ba nâng cấp để chuẩn bị cho phase tiếp theo.
+- Enemy xuất hiện theo đội hình thành wave; mỗi wave thứ tư là bonus wave với mục tiêu thưởng.
+- Boss xuất hiện sau mỗi 10 wave đã hoàn thành và dọn sạch.
+- Có vật phẩm hồi máu, tăng tốc bắn, bom dọn đạn, điểm thưởng và power-up mở/nâng vũ khí.
+- Thêm Rapid Cannon và Heavy Blaster; vũ khí nâng tối đa cấp 3.
+- Đạn Rapid Cannon/Heavy Blaster và power-up mới có sprite PNG riêng trong `assets/images`.
+- Sau mỗi boss, chọn thêm một thẻ kỹ năng chủ động; nhấn `E` để kích hoạt khi hồi chiêu xong.
+- Thống kê tối đa 20 lượt chơi gồm thời gian sống, số đạn, sát thương nhận, tỉ lệ hạ boss và mức sử dụng vũ khí.
+- Hệ thống phase và điểm số.
 - Hệ thống máu, shield, rapid fire và nhiều loại vũ khí.
 - Power-up hồi máu, tăng tốc độ bắn và thay đổi vũ khí.
 - Menu chính, menu pause, menu game over và màn hình hướng dẫn điều khiển.
@@ -45,6 +55,7 @@ Người chơi điều khiển tàu vũ trụ, né tránh và tiêu diệt quái
 | Di chuyển | `W`, `A`, `S`, `D` |
 | Ngắm | Chuột |
 | Bắn | Chuột trái hoặc `Space` |
+| Kích hoạt thẻ kỹ năng | `E` |
 | Tạm dừng | `Esc` |
 | Chọn menu | `W/S`, mũi tên hoặc chuột |
 | Xác nhận | `Enter` hoặc `Space` |
@@ -90,7 +101,14 @@ Test hiện tại bao gồm:
 - Lưu và đọc high score.
 - Chặn giá trị high score âm.
 - Chuyển trạng thái khi chọn Restart ở menu game over.
-- Boss AI chọn `SUMMON` khi máu thấp và `RADIAL` khi player ở gần.
+- Boss AI chọn kỹ năng theo tình huống và thói quen player.
+- Enemy/boss dự đoán hướng di chuyển và thích ứng khi player bắn hoặc chạy ngang.
+- Boss hiển thị cảnh báo trước khi tung đòn.
+- Chọn nâng cấp sau khi hạ boss.
+- Wave theo đội hình và bonus wave mỗi 4 wave.
+- Thu thập điểm thưởng, bom và mở khóa hai loại vũ khí mới.
+- Chọn/kích hoạt active skill card và kiểm tra cooldown.
+- Ghi thống kê lượt chơi ra file JSON.
 
 Các test Pygame sử dụng màn hình dummy để không cần cửa sổ đồ họa.
 
@@ -103,6 +121,12 @@ cosmic-vanguard/
 ├── README.md
 ├── assets/
 │   ├── images/
+│   │   ├── bullet_rapid.png
+│   │   ├── bullet_heavy.png
+│   │   ├── powerup_rapid_cannon.png
+│   │   ├── powerup_missile.png
+│   │   ├── powerup_score.png
+│   │   └── powerup_bomb.png
 │   └── sounds/
 ├── src/
 │   ├── game_manager.py
@@ -114,6 +138,9 @@ cosmic-vanguard/
 │   │   ├── player.py
 │   │   └── powerup.py
 │   ├── systems/
+│   │   ├── boss_ai.py
+│   │   ├── player_behavior.py
+│   │   ├── run_statistics.py
 │   │   ├── collision_manager.py
 │   │   ├── effects.py
 │   │   ├── input_handler.py
@@ -136,14 +163,17 @@ Game sử dụng `StateManager` với các trạng thái:
 - `PLAYING`: cập nhật entity, va chạm và điểm số.
 - `PAUSED`: tạm dừng game và hiển thị pause menu.
 - `GAMEOVER`: hiển thị final score, high score và game over menu.
+- `UPGRADE`: chọn một nâng cấp sau khi hạ boss; sau đó tiếp tục phase mới.
+- `SKILL_CARD`: chọn một kỹ năng chủ động sau nâng cấp phase.
 
 Luồng chính:
 
 ```text
 MENU -> PLAYING -> PAUSED -> PLAYING
-              -> GAMEOVER -> RESTART -> PLAYING
-                          -> MAIN MENU -> MENU
-                          -> QUIT
+          -> GAMEOVER -> RESTART -> PLAYING
+                      -> MAIN MENU -> MENU
+                      -> QUIT
+          -> UPGRADE -> SKILL_CARD -> PLAYING
 ```
 
 ## Hiệu năng
@@ -176,7 +206,7 @@ Phân phối cả thư mục `dist\CosmicVanguard`, không chỉ riêng file `.e
 
 ## Lưu trữ
 
-High score được lưu tại `high_score.txt` ở thư mục gốc dự án. File này bị ignore bởi Git vì là dữ liệu runtime của từng máy.
+High score được lưu tại `high_score.txt` ở thư mục gốc dự án. Thống kê tối đa 20 lượt gần nhất được lưu tại `run_stats.json`, có thể dùng để so sánh thời gian sống, sát thương, tỉ lệ hạ boss và lựa chọn vũ khí giữa các lần cân bằng. Các file này bị ignore bởi Git vì là dữ liệu runtime của từng máy.
 
 Nếu game bị crash, traceback sẽ được ghi tại `crash.log`. File này cũng không được đưa lên Git.
 
